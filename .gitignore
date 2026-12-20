@@ -18,3 +18,7 @@ out/
 push-alert.json
 news-api.json
 .DS_Store
+**/target/
+**/node_modules/
+**/dist/
+**/out/
