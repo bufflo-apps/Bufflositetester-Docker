@@ -1,0 +1,662 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="caramel">
+<head>
+<meta charset="utf-8">
+<title>BuffloSiteTester Docker</title>
+<link rel="icon" href="favicon.png">
+<link rel="stylesheet" href="themes.css">
+<style>
+*{box-sizing:border-box}body{margin:0;font-family:system-ui,sans-serif;background:var(--bg);color:var(--text);font-size:13px;padding-bottom:28px}
+header{display:flex;align-items:center;gap:8px;padding:4px 8px;background:var(--panel);border-bottom:1px solid var(--line)}
+/* 상단 고정: 메뉴+아이콘 버튼+검색줄은 스크롤해도 위에 붙어 있음 */
+.topfix{position:sticky;top:0;z-index:50;background:var(--bg);box-shadow:0 4px 14px rgba(0,0,0,.10)}
+.sp{flex:1;display:flex;justify-content:center;align-items:center;min-width:0;padding:0 8px}
+header select{width:auto;padding:3px 6px}
+/* 상단 빈공간 실행 상태: 실행중일 때만 나타나고 끝나면 종료로 바뀜 */
+#runState{visibility:hidden;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:3px 14px;border-radius:999px;border:1px solid transparent;font-size:13px;font-weight:700;line-height:1.35}
+#runState.show{visibility:visible}
+#runState.running,#runState.stopping{background:var(--accent);color:var(--on-accent);border-color:var(--accent)}
+#runState.running{animation:runPulse 1.2s ease-in-out infinite}
+#runState.done{background:var(--sel);color:var(--text);border-color:var(--accent)}
+#runState.failed,#runState.stopped{background:var(--panel2);color:var(--danger);border-color:var(--danger)}
+@keyframes runPulse{0%,100%{opacity:1}50%{opacity:.55}}
+#searchInput{flex:1;min-width:0;padding:6px 10px}
+.menubar{padding:2px 8px}
+.menu{position:relative}
+.menuBtn{background:none;border:1px solid transparent;border-radius:7px;padding:4px 10px;font-size:13px}
+.menuBtn:hover,.menu.open .menuBtn{background:var(--hover);border-color:var(--line)}
+.dropdown{display:none;position:absolute;top:calc(100% + 2px);left:0;min-width:230px;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:5px;box-shadow:0 10px 28px rgba(0,0,0,.25);z-index:60}
+.menu.open .dropdown{display:block}
+.dropdown button{display:block;width:100%;text-align:left;background:none;border:none;border-radius:7px;padding:6px 9px;font-size:13px}
+.dropdown button:hover{background:var(--hover)}
+.dropdown hr{border:none;border-top:1px solid var(--line-soft);margin:5px 4px}
+.searchrow{display:flex;align-items:center;gap:8px;padding:7px 10px;background:var(--panel);border-bottom:1px solid var(--line)}
+.searchrow .sic{font-size:15px;flex:none}
+.tabs{display:flex;gap:4px;flex-wrap:wrap;margin-bottom:10px;border-bottom:2px solid var(--line);position:sticky;top:var(--topfix-h,128px);z-index:20;background:var(--bg);padding-top:4px}
+.tabbtn{background:none;border:1px solid transparent;border-bottom:none;border-radius:10px 10px 0 0;padding:7px 16px;font-size:14px;color:var(--muted)}
+.tabbtn:hover{background:var(--hover)}
+.tabbtn.active{background:var(--accent);color:var(--on-accent);font-weight:700;border-color:var(--accent)}
+.tabpanel{display:none}.tabpanel.active{display:block}
+.col-side{position:sticky;top:calc(var(--topfix-h,128px) + 10px)}
+select,input,textarea{background:var(--input);color:var(--text);border:1px solid var(--line);border-radius:7px;padding:5px 8px;font:inherit}
+button{background:var(--panel2);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:5px 10px;cursor:pointer;font:inherit}
+button:hover{background:var(--hover)}button:disabled{opacity:.5;cursor:default}
+button.primary{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+/* 도구모음: BuffloZip v25 사이즈 (공통 화면 규격 v2, 툴팁만 유지) */
+.toolbar{display:flex;align-items:center;gap:2px;flex-wrap:wrap;background:var(--panel2);border-bottom:1px solid var(--line);padding:4px 8px}
+.tbtn{position:relative;padding:4px 12px;display:flex;flex-direction:column;align-items:center;gap:1px;background:none;border:1px solid transparent;border-radius:8px}
+.tbtn:hover{background:var(--panel);border-color:var(--line)}
+.tbtn .tic{font-size:20px;line-height:1.1}
+.tbtn .tlabel{font-size:13px;line-height:1.15;white-space:nowrap}
+.tbtn.primary .tlabel{font-weight:700}
+.tbtn::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);left:50%;transform:translateX(-50%);background:var(--text);color:var(--bg);font-size:12px;padding:4px 9px;border-radius:7px;white-space:nowrap;opacity:0;pointer-events:none;transition:opacity .12s;z-index:40}
+.tbtn:hover::after{opacity:1}
+main{display:grid;grid-template-columns:330px minmax(0,1fr);gap:10px;padding:10px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;margin-bottom:10px}
+.card h2{font-size:14px;margin:0 0 8px}
+label{display:block;font-size:11.5px;color:var(--muted);margin:7px 0 3px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:9px}.row3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:9px}
+input,select,textarea{width:100%}textarea{resize:vertical}
+.presets{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0}
+.checks{display:flex;gap:14px;flex-wrap:wrap;margin-top:10px}.checks label{display:flex;gap:5px;align-items:center;margin:0;color:var(--text);font-size:13px}
+.checks input{width:auto}
+.stats{display:grid;grid-template-columns:repeat(2,1fr);gap:7px}
+.stat{background:var(--panel2);border:1px solid var(--line-soft);border-radius:9px;padding:8px}
+.stat small{color:var(--muted);display:block;font-size:11px}.stat b{font-size:15px}
+.charts{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:12px}.charts canvas{width:100%;height:180px}
+table{width:100%;border-collapse:collapse;font-size:13px}th{padding:6px 8px}td{padding:4px 8px}th,td{border-bottom:1px solid var(--line-soft);text-align:left;vertical-align:top}
+tr.sel{background:var(--sel)}tbody tr{cursor:pointer}tbody tr:hover{background:var(--hover)}.quiet{color:var(--muted);font-size:11.5px}
+#status{margin-top:9px;white-space:pre-wrap;word-break:break-all}
+#crawlList{max-height:340px;overflow:auto;border:1px solid var(--line-soft);border-radius:10px;padding:4px 6px;margin-top:8px;display:none}
+#crawlList label{display:flex;gap:8px;align-items:flex-start;margin:0;padding:5px 7px;color:var(--text);font-size:13px;cursor:pointer;border-bottom:1px solid var(--line-soft);border-radius:8px}
+#crawlList label:hover{background:var(--hover)}
+#crawlList input{width:15px;height:15px;margin-top:2px;flex:none}
+#crawlList .u{word-break:break-all;flex:1;min-width:0}
+#crawlList .bad{color:var(--danger)}
+.badge{display:inline-block;min-width:44px;text-align:center;padding:1px 6px;border-radius:7px;background:var(--sel);font-size:11px}
+.sitesHead{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.sitesHead h2{flex:1;min-width:0;margin:0}
+.sitesCount{flex:none;background:var(--sel);border-radius:999px;padding:1px 9px;font-size:11.5px;color:var(--muted)}
+.savedRow{display:block;padding:10px;margin-bottom:8px;border:1px solid var(--line-soft);background:var(--panel2);border-radius:10px;overflow:hidden}
+.savedRow:hover{border-color:var(--line)}
+.savedRow.active{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
+.savedTop{display:flex;gap:9px;align-items:flex-start;min-width:0}
+.siteIcon{flex:none;width:34px;height:34px;display:flex;align-items:center;justify-content:center;font-size:18px;background:var(--panel);border:1px solid var(--line-soft);border-radius:9px}
+.savedRow .grow{flex:1;min-width:0}
+.savedRow .grow b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:14px;line-height:1.35}
+.savedRow .siteDomain{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-weight:600;color:var(--accent)}
+.savedRow .siteUrl{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.siteMeta{display:flex;flex-wrap:wrap;gap:5px;margin-top:8px}
+.siteMeta span{background:var(--sel);border-radius:999px;padding:1px 8px;font-size:11px;color:var(--muted);white-space:nowrap}
+.savedActions{display:flex;gap:6px;margin-top:9px}
+.savedActions .loadBtn{flex:1}
+.savedActions .delBtn{flex:none;width:38px}
+.domainBar{display:flex;flex-wrap:wrap;gap:6px;margin:4px 0 10px}
+.dchip{border-radius:999px;padding:3px 11px;font-size:12px;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.dchip.active{background:var(--accent);color:var(--on-accent);border-color:var(--accent);font-weight:700}
+tr.groupRow{cursor:default}
+tr.groupRow td{background:var(--panel2);font-weight:700;border-top:2px solid var(--line);padding:7px 8px}
+tr.groupRow:hover{background:transparent}
+.groupRow .quiet{font-weight:400}
+#sitesList{max-height:calc(100vh - var(--topfix-h,128px) - 170px);overflow:auto}
+.mini{padding:3px 8px;font-size:11.5px}
+.empty{text-align:center;padding:18px 10px;color:var(--muted)}
+.empty .eic{font-size:40px;display:block;margin-bottom:8px}
+.warn{color:var(--danger)}code{background:var(--panel2);padding:1px 5px;border-radius:5px}
+#statusbar{position:fixed;left:0;right:0;bottom:0;display:flex;align-items:center;gap:12px;background:var(--footer);border-top:1px solid var(--line);padding:4px 10px;font-size:12px;z-index:30}
+#statusBarMsg{flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:var(--muted)}
+footer{color:var(--muted);font-size:10px;white-space:nowrap}
+@media(max-width:900px){main{grid-template-columns:1fr}.col-side{position:static}#sitesList{max-height:300px}}
+</style>
+</head>
+<body>
+<div class="topfix" id="topfix">
+<header class="menubar">
+  <div class="menu"><button class="menuBtn" data-i="menuFile">File</button><div class="dropdown">
+    <button data-act="saveSiteBtn" data-i="saveSite">💾 Save site URL</button>
+    <button data-act="savePagesBtn" data-i="savePages">💾 Save subpages</button>
+    <hr>
+    <button data-act="exportJsonBtn" data-i="exportJson">⬇ Results JSON</button>
+    <button data-act="exportCsvBtn" data-i="exportCsv">⬇ Results CSV</button>
+    <button data-act="exportSelBtn" data-i="exportSel">⬇ Selected result</button>
+  </div></div>
+  <div class="menu"><button class="menuBtn" data-i="menuEdit">Edit</button><div class="dropdown">
+    <button data-act="crawlAllBtn" data-i="crawlSelectAll">Select all</button>
+    <button data-act="crawlNoneBtn" data-i="crawlSelectNone">Select none</button>
+    <hr>
+    <button data-act="refreshBtn" data-i="refresh">Refresh</button>
+  </div></div>
+  <div class="menu"><button class="menuBtn" data-i="menuTools">Tools</button><div class="dropdown">
+    <button data-act="runBtn" data-i="run">▶ Run now</button>
+    <button data-act="stopBtn" data-i="stop">■ Stop</button>
+    <button data-act="crawlBtn" data-i="crawlFind">🔎 Find subpages</button>
+    <button data-act="schedBtn" data-i="addSchedule">Add schedule</button>
+  </div></div>
+  <div class="menu"><button class="menuBtn" data-i="menuHelp">Help</button><div class="dropdown">
+    <button id="usageBtn" data-i="usage">❓ How to use</button>
+    <button id="aboutBtn" data-i="about">ℹ️ About BuffloSiteTester</button>
+  </div></div>
+  <span class="sp"><span id="runState" role="status" aria-live="polite"></span></span>
+  <select id="lang" style="width:auto"><option value="en">English</option><option value="ko">한국어</option></select>
+  <select id="theme" style="width:auto"></select>
+</header>
+<nav class="toolbar">
+  <button class="tbtn primary" id="runBtn" data-tip-i="run"><span class="tic">▶️</span><span class="tlabel" data-i="runShort">Run</span></button>
+  <button class="tbtn" id="stopBtn" disabled data-tip-i="stop"><span class="tic">⏹️</span><span class="tlabel" data-i="stopShort">Stop</span></button>
+  <button class="tbtn" id="crawlBtn" data-tip-i="crawlFind"><span class="tic">🔎</span><span class="tlabel" data-i="findShort">Find pages</span></button>
+  <button class="tbtn" id="saveSiteBtn" data-tip-i="saveSite"><span class="tic">💾</span><span class="tlabel" data-i="saveSiteShort">Save site</span></button>
+  <button class="tbtn" id="savePagesBtn" data-tip-i="savePages"><span class="tic">🗂️</span><span class="tlabel" data-i="savePagesShort">Save pages</span></button>
+  <button class="tbtn" id="schedBtn" data-tip-i="addSchedule"><span class="tic">⏰</span><span class="tlabel" data-i="schedShort">Schedule</span></button>
+  <button class="tbtn" id="exportJsonBtn" data-tip-i="exportJson"><span class="tic">⬇️</span><span class="tlabel">JSON</span></button>
+  <button class="tbtn" id="exportCsvBtn" data-tip-i="exportCsv"><span class="tic">📄</span><span class="tlabel">CSV</span></button>
+  <button class="tbtn" id="exportSelBtn" data-tip-i="exportSel"><span class="tic">🎯</span><span class="tlabel" data-i="exportSelShort">Selected</span></button>
+  <button class="tbtn" id="refreshBtn" data-tip-i="refresh"><span class="tic">🔄</span><span class="tlabel" data-i="refresh">Refresh</span></button>
+</nav>
+<div class="searchrow"><span class="sic">🔍</span><input id="searchInput" data-i-ph="searchPh" placeholder="Search sites / pages / history…"></div>
+</div>
+<main>
+<section class="col-side">
+  <div class="card">
+    <div class="sitesHead"><h2 data-i="savedSites">💾 Saved sites</h2><span class="sitesCount" id="sitesCount">0</span><button id="sitesRefreshBtn" class="mini" data-i="refresh">Refresh</button></div>
+    <div id="sitesList"></div>
+  </div>
+</section>
+<section class="col-right">
+  <div class="tabs"><button class="tabbtn active" data-tab="settings" data-i="tabSettings">⚙ Settings</button><button class="tabbtn" data-tab="result" data-i="tabResult">📊 Result</button><button class="tabbtn" data-tab="history" data-i="tabHistory">🕘 History</button><button class="tabbtn" data-tab="stats" data-i="tabStats">📈 Statistics</button><button class="tabbtn" data-tab="schedule" data-i="tabSchedule">⏰ Schedule</button></div>
+  <div class="tabpanel active" id="tab-settings">
+  <div class="card">
+    <h2 data-i="test">Load test</h2>
+    <div class="presets" id="presets"></div>
+    <label data-i="name">Name</label><input id="name" placeholder="treemap">
+    <label>URL</label><input id="url" placeholder="https://treemap.mooo.com/">
+    <p class="quiet" data-i="savedAuto">Site URL/settings and found subpages are saved automatically (SQLite).</p>
+    <div class="checks">
+      <label><input type="checkbox" id="crawl"> <span data-i="crawlAll">Test all subpages (crawl)</span></label>
+      <label><input type="checkbox" id="crawlSitemap" checked> <span data-i="crawlSitemap">Include sitemap.xml</span></label>
+    </div>
+    <div id="crawlOpts" style="display:none">
+      <div class="row">
+        <div><label data-i="crawlMax">Max pages</label><input id="crawlMax" type="number" value="100" min="1" max="2000"></div>
+        <div><label data-i="crawlDepth">Max depth</label><input id="crawlDepth" type="number" value="5" min="0" max="20"></div>
+      </div>
+      <div style="display:flex;gap:8px;margin-top:9px;flex-wrap:wrap">
+        <button id="crawlAllBtn" data-i="crawlSelectAll">Select all</button>
+        <button id="crawlNoneBtn" data-i="crawlSelectNone">Select none</button>
+      </div>
+      <div id="crawlSummary" class="quiet" style="margin-top:7px"></div>
+      <div id="crawlList"></div>
+      <p class="quiet" data-i="crawlHint">Find first to preview and pick pages, or just run: it crawls then tests every page found (status &lt; 400), one history entry per page.</p>
+    </div>
+    <div class="row3">
+      <div><label data-i="method">Method</label><select id="method"><option>GET</option><option>POST</option><option>PUT</option><option>PATCH</option><option>DELETE</option><option>HEAD</option></select></div>
+      <div><label data-i="mode">Mode</label><select id="mode"><option value="count" data-i="byCount">By requests</option><option value="duration" data-i="byDuration">By duration</option></select></div>
+      <div><label id="valLabel">Requests</label><input id="val" type="number" value="200" min="1"></div>
+    </div>
+    <div class="row3">
+      <div><label data-i="conc">Concurrent visitors</label><input id="conc" type="number" value="50" min="1" max="500"></div>
+      <div><label data-i="repeat">Repeat</label><input id="repeat" type="number" value="1" min="1" max="20"></div>
+      <div><label>QPS (0 = ∞)</label><input id="qps" type="number" value="0" min="0"></div>
+    </div>
+    <div class="row">
+      <div><label data-i="engine">Engine</label><select id="engine"><option value="oha" data-i="engineFast">Fast (default)</option><option value="builtin" data-i="builtin">Built-in</option></select></div>
+      <div><label data-i="timeout">Timeout (sec, 0 = ∞)</label><input id="timeout" type="number" value="0" min="0"></div>
+    </div>
+    <details><summary class="quiet" data-i="advanced">Headers / body / advanced</summary>
+      <label data-i="headers">Headers (one per line, Name: value)</label><textarea id="headers" rows="2"></textarea>
+      <label data-i="body">Body</label><textarea id="body" rows="2"></textarea>
+      <div class="row">
+        <div><label>Content-Type</label><input id="ctype" placeholder="application/json"></div>
+        <div><label data-i="redirect">Redirect limit</label><input id="redirect" type="number" value="0" min="0" max="20"></div>
+      </div>
+      <div class="checks">
+        <label><input type="checkbox" id="insecure"> <span data-i="insecure">Allow invalid cert</span></label>
+        <label><input type="checkbox" id="http2"> HTTP/2</label>
+        <label><input type="checkbox" id="nokeep"> <span data-i="nokeep">Disable keep-alive</span></label>
+      </div>
+    </details>
+    <p class="quiet" data-i="ownSite">Only test sites you own or have permission to test.</p>
+    <div id="status"></div>
+  </div>
+  </div>
+  <div class="tabpanel" id="tab-result">
+  <div class="card">
+    <h2><span data-i="result">Result</span> <span id="selTitle" class="quiet"></span></h2>
+    <div class="stats" id="stats"></div>
+    <div class="charts" style="margin-top:12px">
+      <div><div class="quiet" data-i="hist">Response time histogram</div><canvas id="hist"></canvas></div>
+      <div><div class="quiet" data-i="latency">Latency distribution</div><canvas id="lat"></canvas></div>
+      <div><div class="quiet" data-i="codes">Status codes</div><canvas id="codes"></canvas></div>
+    </div>
+    <div id="errBox" class="quiet" style="margin-top:8px;white-space:pre-wrap"></div>
+  </div>
+  </div>
+  <div class="tabpanel" id="tab-history">
+  <div class="card">
+    <h2 data-i="history">History (SQLite)</h2>
+    <div class="quiet" data-i="historyByDomain">Grouped by domain — pick a domain to see only its history.</div>
+    <div class="domainBar" id="domainBar"></div>
+    <table><thead><tr><th>#</th><th data-i="name">Name</th><th>req/s</th><th data-i="avg">Avg</th><th data-i="success">Success</th><th data-i="when">When</th><th></th></tr></thead>
+    <tbody id="runsBody"></tbody></table>
+  </div>
+  </div>
+  <div class="tabpanel" id="tab-stats">
+  <div class="card">
+    <h2 data-i="stats">📊 History statistics</h2>
+    <div id="statsBox"></div>
+    <div class="charts" style="margin-top:12px">
+      <div><div class="quiet" data-i="byDay">Runs by day</div><canvas id="dayChart"></canvas></div>
+      <div><div class="quiet" data-i="trend">Recent avg response (ms)</div><canvas id="trendChart"></canvas></div>
+    </div>
+    <div class="quiet" style="margin-top:10px" data-i="bySite">By site (URL)</div>
+    <table><tbody id="byUrlBody"></tbody></table>
+  </div>
+  </div>
+  <div class="tabpanel" id="tab-schedule">
+  <div class="card">
+    <h2 data-i="schedule">Schedule</h2>
+    <p class="quiet" data-i="schedHint">Schedules run while the app/server is on.</p>
+    <div class="row">
+      <div><label data-i="runAt">Run at</label><input id="schedAt" type="datetime-local"></div>
+      <div><label data-i="interval">Interval (sec, 0 = once)</label><input id="schedInterval" type="number" value="0" min="0"></div>
+    </div>
+    <table><tbody id="schedBody"></tbody></table>
+  </div>
+  </div>
+</section>
+</main>
+<div id="statusbar"><span id="statusBarMsg"></span><footer>bufflositetester-docker-v9 · v9.0.0 (Desktop v0.15.0)</footer></div>
+<script>
+const $=id=>document.getElementById(id);
+const invoke=async(c,a)=>{
+  const call=()=>fetch('/api/invoke',{method:'POST',
+    headers:{'Content-Type':'application/json',
+      ...(localStorage.getItem('bst-token')?{'x-bufflo-token':localStorage.getItem('bst-token')}:{})},
+    body:JSON.stringify({cmd:c,args:a||{}})});
+  let r=await call();
+  if(r.status===401){
+    const tok=prompt(localStorage.getItem('bst-lang')==='ko'
+      ?'접속 토큰을 입력하세요 (.env의 BUFFLO_TOKEN)':'Enter access token (BUFFLO_TOKEN in .env)');
+    if(tok){localStorage.setItem('bst-token',tok);r=await call();}
+  }
+  const d=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error(d.error||('HTTP '+r.status));
+  return d;
+};
+const I={
+ en:{test:"Load test",name:"Name",method:"Method",mode:"Mode",byCount:"By requests",byDuration:"By duration",conc:"Concurrent visitors",repeat:"Repeat",engine:"Engine",builtin:"Built-in",timeout:"Timeout (sec, 0 = ∞)",advanced:"Headers / body / advanced",headers:"Headers (one per line, Name: value)",body:"Body",redirect:"Redirect limit",insecure:"Allow invalid cert",nokeep:"Disable keep-alive",ownSite:"Only test sites you own or have permission to test.",run:"▶ Run now",stop:"■ Stop",schedule:"Schedule",runAt:"Run at",interval:"Interval (sec, 0 = once)",addSchedule:"Add schedule",result:"Result",hist:"Response time histogram",latency:"Latency distribution",codes:"Status codes",history:"History (SQLite)",refresh:"Refresh",avg:"Avg",success:"Success",when:"When",requests:"Requests",seconds:"Seconds",running:"Running…",testRunning:"● Test running",testStopping:"● Stopping test…",testDone:"■ Test finished",testFailed:"■ Test finished (failed)",testStopped:"■ Test finished (stopped)",done:"Done!",failed:"Failed",schedDone:"Schedule added!",confirmBig:"This is a big load. Run it?",crawlAll:"Test all subpages (crawl)",crawlSitemap:"Include sitemap.xml",crawlMax:"Max pages",crawlDepth:"Max depth",crawlFind:"🔎 Find subpages",crawlSelectAll:"Select all",crawlSelectNone:"Select none",crawlHint:"Find first to preview and pick pages, or just run: it crawls then tests every page found (status < 400), one history entry per page.",crawling:"Finding subpages…",crawlFound:(n,sel,sm,tr)=>`Found ${n} pages (${sel} selected, ${sm} from sitemap${tr?", truncated at max pages":""}).`,crawlNone:"No subpages found. Check the URL.",pagesTested:n=>`Tested ${n} pages. Each page is in history.`,waiting:"waiting",finished:"finished",once:"once",every:s=>`every ${s}s`,rps:"Requests/sec",total:"Total time",avgMs:"Average response",fastSlow:"Fastest / slowest",successRate:"Success rate",errors:"Errors",savedSites:"💾 Saved sites",saveSite:"💾 Save site URL",savePages:"💾 Save subpages",savedAuto:"Site URL/settings and found subpages are saved automatically (SQLite). Cookie/auth headers are not saved.",load:"Load",pages:"pages",selected:"selected",stats:"📊 History statistics",exportJson:"⬇ Results JSON",exportCsv:"⬇ Results CSV",exportSel:"⬇ Selected result",totalRuns:"Total runs",sitesCount:"Saved sites / pages",estReq:"Est. requests",bestRps:"Best req/s",bySite:"By site (URL)",byDay:"Runs by day",trend:"Recent avg response (ms)",noStats:"No results yet. Run a test and statistics will appear here.",runNow:"▶ Run",pause:"⏸ Pause",resume:"▶ Resume",lastRun:"last",savedOk:"Saved!",exported:"Result file saved",schedHint:"Schedules run while the app/server is on. Saved subpage selection is included.",searchPh:"Search sites / pages / history…",runShort:"Run",stopShort:"Stop",findShort:"Find pages",saveSiteShort:"Save site",savePagesShort:"Save pages",schedShort:"Schedule",exportSelShort:"Selected",emptySites:"No saved sites yet. Enter a URL and press Save site.",emptyRuns:"No history yet. Press Run to start a test.",emptySched:"No schedules yet. Pick a time and press Schedule.",menuFile:"File",menuEdit:"Edit",menuTools:"Tools",menuHelp:"Help",tabSettings:"⚙ Settings",tabResult:"📊 Result",tabHistory:"🕘 History",tabStats:"📈 Statistics",tabSchedule:"⏰ Schedule",engineFast:"Fast (default)",allDomains:"All domains",historyByDomain:"Grouped by domain — pick a domain to see only its history.",runsUnit:"runs",usage:"❓ How to use",about:"ℹ️ About BuffloSiteTester",usageText:"1) Enter a name and URL in the Settings tab.\n2) Turn on \"Test all subpages\" and press Find pages to preview subpages, or just press Run.\n3) Right side has five tabs: Settings, Result (charts), History (grouped by domain; click a row to see its result), Statistics, and Schedule. The top menu, icon buttons and search stay fixed while scrolling.\n4) Saved sites on the left restore settings and subpage selection with Load.\nOnly test sites you own or have permission to test.",aboutText:"BuffloSiteTester — load-test your own sites, page by page."},
+ ko:{test:"사이트 부하 테스트",name:"이름",method:"방식",mode:"기준",byCount:"요청 수로",byDuration:"시간으로",conc:"동시 접속자",repeat:"반복",engine:"엔진",builtin:"내장",timeout:"제한시간(초, 0 = 무제한)",advanced:"헤더 / 본문 / 고급",headers:"헤더 (한 줄에 이름: 값)",body:"본문",redirect:"리다이렉트 한도",insecure:"자체서명 인증서 허용",nokeep:"keep-alive 끄기",ownSite:"내 사이트이거나 허락받은 사이트만 테스트하세요.",run:"▶ 즉시 실행",stop:"■ 중단",schedule:"예약",runAt:"실행 시각",interval:"주기(초, 0 = 1회)",addSchedule:"예약 등록",result:"결과",hist:"응답 시간 히스토그램",latency:"지연 시간 분포",codes:"상태 코드 분포",history:"실행 이력 (SQLite 저장)",refresh:"새로고침",avg:"평균",success:"성공률",when:"시각",requests:"요청 수",seconds:"초",running:"실행 중…",testRunning:"● 테스트 실행중",testStopping:"● 테스트 중단 중…",testDone:"■ 테스트 종료",testFailed:"■ 테스트 종료 (실패)",testStopped:"■ 테스트 종료 (중단)",done:"완료!",failed:"실패",schedDone:"예약 등록 완료!",confirmBig:"부하가 큰 테스트예요. 실행할까요?",crawlAll:"하위 페이지 전부 테스트 (크롤)",crawlSitemap:"sitemap.xml 포함",crawlMax:"최대 페이지 수",crawlDepth:"최대 깊이",crawlFind:"🔎 하위 페이지 검색",crawlSelectAll:"전부 선택",crawlSelectNone:"선택 해제",crawlHint:"먼저 검색해서 목록을 보고 고를 수도 있고, 그냥 실행하면 전부 찾아서 페이지마다 테스트해요 (상태 400 미만, 이력에 페이지별로 저장).",crawling:"하위 페이지 찾는 중…",crawlFound:(n,sel,sm,tr)=>`페이지 ${n}개 찾음 (${sel}개 선택, sitemap에서 ${sm}개${tr?", 최대 페이지 수에서 잘림":""}).`,crawlNone:"하위 페이지를 못 찾았어요. URL을 확인하세요.",pagesTested:n=>`페이지 ${n}개 테스트 완료. 페이지마다 이력에 저장됐어요.`,waiting:"대기중",finished:"완료",once:"1회",every:s=>`${s}초마다`,rps:"초당 처리량",total:"총 소요 시간",avgMs:"평균 응답 시간",fastSlow:"가장 빠른 / 느린 응답",successRate:"성공률",errors:"오류",savedSites:"💾 저장한 사이트",saveSite:"💾 사이트 URL 저장",savePages:"💾 하위 페이지 저장",savedAuto:"사이트 URL·설정과 찾은 하위 페이지는 자동으로 저장돼요 (SQLite). 쿠키·인증 헤더는 저장하지 않아요.",load:"불러오기",pages:"페이지",selected:"선택",stats:"📊 기록 통계",exportJson:"⬇ 결과 JSON 저장",exportCsv:"⬇ 결과 CSV 저장",exportSel:"⬇ 선택 결과 저장",totalRuns:"전체 실행",sitesCount:"저장 사이트 / 페이지",estReq:"추정 총 요청",bestRps:"최고 req/s",bySite:"사이트별 (URL)",byDay:"날짜별 실행 수",trend:"최근 평균 응답 (ms)",noStats:"아직 결과가 없어요. 테스트를 실행하면 통계가 여기 나와요.",runNow:"▶ 지금 실행",pause:"⏸ 일시정지",resume:"▶ 다시 켜기",lastRun:"마지막",savedOk:"저장 완료!",exported:"결과 파일 저장 완료",schedHint:"예약은 앱/서버가 켜져 있을 때 실행돼요. 저장한 하위 페이지 선택도 같이 들어가요.",searchPh:"사이트 / 페이지 / 이력 검색…",runShort:"실행",stopShort:"중단",findShort:"페이지 검색",saveSiteShort:"사이트 저장",savePagesShort:"페이지 저장",schedShort:"예약 등록",exportSelShort:"선택 결과",emptySites:"저장한 사이트가 없어요. URL을 넣고 사이트 저장을 누르세요.",emptyRuns:"아직 이력이 없어요. 실행을 눌러 테스트를 시작하세요.",emptySched:"예약이 없어요. 시각을 고르고 예약 등록을 누르세요.",menuFile:"파일",menuEdit:"편집",menuTools:"도구",menuHelp:"도움말",tabSettings:"⚙ 설정",tabResult:"📊 결과",tabHistory:"🕘 실행 이력",tabStats:"📈 기록 통계",tabSchedule:"⏰ 예약",engineFast:"고속 (기본)",allDomains:"전체 도메인",historyByDomain:"도메인별로 나눠서 보여줘요 — 도메인을 고르면 그 도메인 이력만 나와요.",runsUnit:"건",usage:"❓ 사용법",about:"ℹ️ BuffloSiteTester 정보",usageText:"1) 설정 탭에 이름과 URL을 넣으세요.\n2) 하위 페이지 전부 테스트를 켜고 페이지 검색으로 목록을 먼저 보거나, 바로 실행을 누르세요.\n3) 오른쪽은 설정·결과(차트)·실행 이력(도메인별, 행을 누르면 결과로 이동)·기록 통계·예약 5개 탭이에요. 상단 메뉴·아이콘 버튼·검색은 스크롤해도 고정돼요.\n4) 왼쪽 저장한 사이트에서 불러오기를 누르면 설정과 하위 페이지 선택이 복원돼요.\n내 사이트이거나 허락받은 사이트만 테스트하세요.",aboutText:"BuffloSiteTester — 내 사이트를 페이지마다 부하 테스트해요."}
+};
+let lang=localStorage.getItem('bst-lang')||'en';
+const THEMES=[['caramel','카페 카라멜'],['light-gray','연한그레이'],['slate','슬레이트 블루'],['deep-navy-cream','딥네이비 크림'],['black-green','검정·초록'],['dark-green','다크그린'],['navy','곤색'],['dark-gray','다크그레이']];
+$('theme').innerHTML=THEMES.map(([v,n])=>`<option value="${v}">🎨 ${n}</option>`).join('');
+$('theme').value=localStorage.getItem('bst-theme')||'caramel';
+document.documentElement.dataset.theme=$('theme').value;
+$('theme').onchange=()=>{document.documentElement.dataset.theme=$('theme').value;localStorage.setItem('bst-theme',$('theme').value);if(selData)drawAll(selData);};
+
+// ---------- 상단 빈공간 실행 상태 (실행중 → 종료) ----------
+// 백엔드 test_status를 1초마다 확인해서, 이 화면에서 누른 실행뿐 아니라
+// 예약으로 서버에서 도는 테스트도 상단에 보인다. 끝나면 종료로 바뀐다.
+let rsKind='',rsStarted=0,rsFinished=0,rsLocal=false;
+function renderRunState(){
+  const el=$('runState');if(!el)return;
+  if(!rsKind){el.className='';el.textContent='';return;}
+  const clock=ms=>new Date(ms).toLocaleTimeString([],{hour12:false});
+  let text=I[lang].testRunning;
+  if(rsKind==='running'||rsKind==='stopping'){
+    text=rsKind==='stopping'?I[lang].testStopping:I[lang].testRunning;
+    if(rsStarted)text+=` · ${Math.max(0,Math.floor((Date.now()-rsStarted)/1000))}s`;
+  }else{
+    text=rsKind==='failed'?I[lang].testFailed:rsKind==='stopped'?I[lang].testStopped:I[lang].testDone;
+    if(rsFinished)text+=` · ${clock(rsFinished)}`;
+  }
+  el.className='show '+rsKind;el.textContent=text;el.title=text;
+}
+function setRunState(kind,startedMs,finishedMs){
+  rsKind=kind;if(startedMs!=null)rsStarted=startedMs;if(finishedMs!=null)rsFinished=finishedMs;
+  renderRunState();
+}
+async function pollRunState(){
+  try{const d=await invoke('test_status');
+    if(d.running){
+      if(rsKind==='stopping'){if(d.started_at)rsStarted=d.started_at*1000;renderRunState();}
+      else setRunState('running',d.started_at?d.started_at*1000:Date.now(),0);
+    }else if(!rsLocal){
+      const kind=d.last_result||(rsKind==='running'||rsKind==='stopping'?'done':'');
+      if(kind)setRunState(kind,rsStarted,d.finished_at?d.finished_at*1000:Date.now());
+    }
+  }catch(e){}
+}
+function applyLang(){
+  $('lang').value=lang;document.documentElement.lang=lang;
+  document.querySelectorAll('[data-i]').forEach(el=>{const v=I[lang][el.dataset.i];if(typeof v==='string')el.textContent=v;});
+  document.querySelectorAll('[data-i-ph]').forEach(el=>{const v=I[lang][el.dataset.iPh];if(typeof v==='string')el.placeholder=v;});
+  document.querySelectorAll('[data-tip-i]').forEach(el=>{const v=I[lang][el.dataset.tipI];if(typeof v==='string')el.dataset.tip=v;});
+  $('valLabel').textContent=$('mode').value==='duration'?I[lang].seconds:I[lang].requests;
+  renderRunState();
+  renderPresets();loadRuns();loadSchedules();loadSites();loadStats();
+}
+$('lang').onchange=()=>{lang=$('lang').value;localStorage.setItem('bst-lang',lang);applyLang();};
+$('mode').onchange=applyLang;
+const PRESETS=[['Light · 200/50','count',200,50],['Normal · 1k/50','count',1000,50],['Heavy · 10k/100','count',10000,100],['30s · /50','duration',30,50],['가볍게 · 200/50','count',200,50],['보통 · 1k/50','count',1000,50],['세게 · 10k/100','count',10000,100],['30초 · /50','duration',30,50]];
+function renderPresets(){
+  const list=PRESETS.slice(lang==='ko'?4:0,lang==='ko'?8:4);
+  $('presets').innerHTML=list.map((p,i)=>`<button data-p="${i}">${p[0]}</button>`).join('');
+  $('presets').querySelectorAll('button').forEach(b=>b.onclick=()=>{const p=list[+b.dataset.p];$('mode').value=p[1];$('val').value=p[2];$('conc').value=p[3];applyLang();});
+}
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+let crawlPages=null; // 검색해 둔 하위 페이지 목록
+function selectedUrls(){
+  if(!$('crawl').checked||!crawlPages)return null;
+  const list=[...document.querySelectorAll('#crawlList input[type=checkbox]:checked')].map(c=>c.value);
+  return list.length?list:null;
+}
+function req(){
+  return {name:$('name').value.trim()||null,url:$('url').value.trim(),method:$('method').value,
+    mode:$('mode').value,count_or_sec:+$('val').value||100,concurrency:+$('conc').value||10,
+    repeat_count:+$('repeat').value||1,engine:$('engine').value,qps:+$('qps').value||0,
+    headers:$('headers').value,body:$('body').value,content_type:$('ctype').value,
+    timeout_sec:+$('timeout').value||0,redirect:+$('redirect').value||0,
+    insecure:$('insecure').checked,http2:$('http2').checked,disable_keepalive:$('nokeep').checked,
+    crawl:$('crawl').checked,crawl_max_pages:+$('crawlMax').value||100,
+    crawl_max_depth:$('crawlDepth').value===''?5:+$('crawlDepth').value,crawl_sitemap:$('crawlSitemap').checked,
+    urls:selectedUrls()};
+}
+function renderCrawl(c){
+  crawlPages=c?.pages||[];
+  const list=$('crawlList');
+  list.style.display=crawlPages.length?'block':'none';
+  list.innerHTML=crawlPages.map(p=>{
+    const ok=p.status>0&&p.status<400;
+    const checked=p.selected!=null?p.selected:ok;
+    return `<label><input type="checkbox" value="${esc(p.url)}" ${checked?'checked':''}>
+      <span class="badge ${ok?'':'bad'}">${p.status||'ERR'}</span>
+      <span class="u"><b>${esc(p.url)}</b>
+      <span class="quiet">depth ${p.depth}${p.title?' · '+esc(p.title):''}${p.error?' · '+esc(p.error):''}</span></span></label>`;
+  }).join('');
+  const sel=list.querySelectorAll('input:checked').length;
+  const diag=lang==='ko'
+    ?` (시작 페이지 ${c.start_status||'연결 실패'}${c.start_error?' · '+c.start_error:''} · HTML 링크 ${c.links_found||0}개 · JS 파일 ${c.script_files||0}개에서 경로 ${c.script_routes||0}개 · 차단/인증 ${c.blocked||0}개)`
+    :` (start ${c.start_status||'failed'}${c.start_error?' · '+c.start_error:''} · ${c.links_found||0} HTML links · ${c.script_routes||0} routes from ${c.script_files||0} JS files · ${c.blocked||0} blocked/auth)`;
+  $('crawlSummary').textContent=(crawlPages.length
+    ?I[lang].crawlFound(crawlPages.length,sel,c.sitemap_urls||0,c.truncated)
+    :I[lang].crawlNone)+diag;
+  list.querySelectorAll('input').forEach(cb=>cb.onchange=()=>{
+    const n=list.querySelectorAll('input:checked').length;
+    $('crawlSummary').textContent=I[lang].crawlFound(crawlPages.length,n,c.sitemap_urls||0,c.truncated)+diag;
+  });
+}
+$('crawl').onchange=()=>{$('crawlOpts').style.display=$('crawl').checked?'block':'none';};
+$('url').oninput=()=>{crawlPages=null;$('crawlList').style.display='none';$('crawlList').innerHTML='';$('crawlSummary').textContent='';};
+$('crawlAllBtn').onclick=()=>document.querySelectorAll('#crawlList input').forEach(c=>c.checked=true);
+$('crawlNoneBtn').onclick=()=>document.querySelectorAll('#crawlList input').forEach(c=>c.checked=false);
+$('crawlBtn').onclick=async()=>{
+  $('crawlBtn').disabled=true;$('stopBtn').disabled=false;$('status').textContent=I[lang].crawling;
+  try{const d=await invoke('crawl_pages',{req:req()});renderCrawl(d.crawl);$('status').textContent=I[lang].done+' '+I[lang].savedOk;loadSites();}
+  catch(e){$('status').innerHTML=`<span class="warn">${esc(e)}</span>`;}
+  $('crawlBtn').disabled=false;$('stopBtn').disabled=true;
+};
+let selId=null,selData=null;
+$('runBtn').onclick=async()=>{
+  const r=req();
+  const pages=r.crawl?(r.urls?r.urls.length:r.crawl_max_pages):1;
+  const totalReq=r.mode==='count'?pages*r.count_or_sec*r.repeat_count:0;
+  if((r.concurrency>200||totalReq>50000)&&!confirm(I[lang].confirmBig))return;
+  $('runBtn').disabled=true;$('stopBtn').disabled=false;$('status').textContent=I[lang].running;
+  const t0=Date.now();rsLocal=true;setRunState('running',t0,0);
+  const timer=setInterval(()=>{$('status').textContent=`${I[lang].running} ${((Date.now()-t0)/1000).toFixed(0)}s`;},500);
+  try{const d=await invoke('run_test',{req:r});
+    rsLocal=false;setRunState('done',t0,Date.now());pollRunState();
+    if(d.crawl)renderCrawl(d.crawl);
+    $('status').textContent=I[lang].done+(d.pages_tested>1?' '+I[lang].pagesTested(d.pages_tested):'');
+    selId=d.runs?.[d.runs.length-1]?.id;showTab('result');await loadRuns();loadSites();loadStats();if(selId)selectRun(selId);
+  }catch(e){rsLocal=false;setRunState('failed',t0,Date.now());pollRunState();
+    $('status').innerHTML=`<span class="warn">${esc(e)}</span>`;}
+  clearInterval(timer);$('runBtn').disabled=false;$('stopBtn').disabled=true;
+};
+$('stopBtn').onclick=()=>{if(rsKind==='running')setRunState('stopping',rsStarted,0);invoke('stop_test');};
+let curTab='settings';
+$('schedBtn').onclick=async()=>{
+  if(curTab!=='schedule'){showTab('schedule');$('schedAt').focus();return;}
+  try{await invoke('create_schedule',{s:{req:req(),run_at:$('schedAt').value||null,interval_sec:+$('schedInterval').value||0}});
+    $('status').textContent=I[lang].schedDone;loadSchedules();loadSites();loadStats();
+  }catch(e){$('status').innerHTML=`<span class="warn">${esc(e)}</span>`;}
+};
+let runsCache=[],domainFilter='';
+function domainOf(u){
+  try{return new URL(u).hostname||u;}catch(e){
+    const m=String(u||'').replace(/^https?:\/\//,'').split(/[\/?#]/)[0];
+    return m||String(u||'-');}
+}
+function renderRuns(){
+  const runs=runsCache;
+  const domains=[...new Set(runs.map(r=>domainOf(r.url)))];
+  if(domainFilter&&!domains.includes(domainFilter))domainFilter='';
+  $('domainBar').innerHTML=runs.length
+    ?`<button class="dchip ${domainFilter===''?'active':''}" data-domain="">${I[lang].allDomains} · ${runs.length}</button>`
+      +domains.map(d=>`<button class="dchip ${domainFilter===d?'active':''}" data-domain="${esc(d)}" title="${esc(d)}">🌐 ${esc(d)} · ${runs.filter(r=>domainOf(r.url)===d).length}</button>`).join('')
+    :'';
+  $('domainBar').querySelectorAll('[data-domain]').forEach(b=>b.onclick=()=>{domainFilter=b.dataset.domain;renderRuns();applySearch();});
+  if(!runs.length){
+    $('runsBody').innerHTML=`<tr><td colspan="7"><div class="empty"><span class="eic">🚀</span>${I[lang].emptyRuns}</div></td></tr>`;
+    return;
+  }
+  const shown=domainFilter?runs.filter(r=>domainOf(r.url)===domainFilter):runs;
+  const groups=new Map();
+  shown.forEach(r=>{const d=domainOf(r.url);if(!groups.has(d))groups.set(d,[]);groups.get(d).push(r);});
+  $('runsBody').innerHTML=[...groups.entries()].map(([d,list])=>{
+    const avg=k=>list.reduce((a,r)=>a+(+r[k]||0),0)/list.length;
+    const head=`<tr class="groupRow" data-group="${esc(d)}"><td colspan="7">🌐 ${esc(d)} <span class="quiet">· ${list.length}${I[lang].runsUnit} · ${avg('requests_per_sec').toFixed(1)} req/s · ${avg('average_ms').toFixed(1)}ms · ${avg('success_rate').toFixed(1)}%</span></td></tr>`;
+    const rows=list.map(r=>`<tr data-id="${r.id}" data-domain-row="${esc(d)}" class="${r.id===selId?'sel':''}">
+      <td>${r.id}</td><td><b>${esc(r.name)}</b><br><span class="quiet">${esc(r.url)} · ${r.method} · ${r.mode==='duration'?r.count_or_sec+'s':'×'+r.count_or_sec} · c${r.concurrency}</span></td>
+      <td>${r.requests_per_sec.toFixed(1)}</td><td>${r.average_ms.toFixed(1)}ms</td>
+      <td>${r.success_rate.toFixed(1)}%</td><td class="quiet">${r.created_at}</td>
+      <td><button data-del="${r.id}">✕</button></td></tr>`).join('');
+    return head+rows;
+  }).join('');
+  $('runsBody').querySelectorAll('tr[data-id]').forEach(tr=>tr.onclick=e=>{
+    if(e.target.dataset.del)return;selId=+tr.dataset.id;selectRun(selId);renderRuns();applySearch();showTab('result');});
+  $('runsBody').querySelectorAll('[data-del]').forEach(b=>b.onclick=async()=>{await invoke('delete_run',{id:+b.dataset.del});loadRuns();loadStats();});
+}
+async function loadRuns(){
+  try{const d=await invoke('list_runs');runsCache=d.runs||[];renderRuns();applySearch();}catch(e){}
+}
+async function loadSchedules(){
+  try{const d=await invoke('list_schedules');
+    $('schedBody').innerHTML=(d.schedules||[]).length?(d.schedules||[]).map(s=>`<tr><td>${s.id}</td>
+      <td><b>${esc(s.name)}</b><br><span class="quiet">${esc(s.url)}</span></td>
+      <td class="quiet">${s.run_at||'-'}<br>${s.interval_sec>0?I[lang].every(s.interval_sec):I[lang].once}</td>
+      <td>${s.enabled?I[lang].waiting:I[lang].finished}${s.last_run_at?`<br><span class="quiet">${I[lang].lastRun} ${esc(s.last_run_at)}</span>`:''}</td>
+      <td style="white-space:nowrap"><button class="mini" data-srun="${s.id}">${I[lang].runNow}</button>
+      <button class="mini" data-stoggle="${s.id}" data-en="${s.enabled?1:0}">${s.enabled?I[lang].pause:I[lang].resume}</button>
+      <button data-sdel="${s.id}">✕</button></td></tr>`).join(''):`<tr><td><div class="empty"><span class="eic">⏰</span>${I[lang].emptySched}</div></td></tr>`;
+    $('schedBody').querySelectorAll('[data-sdel]').forEach(b=>b.onclick=async()=>{await invoke('delete_schedule',{id:+b.dataset.sdel});loadSchedules();loadStats();});
+    $('schedBody').querySelectorAll('[data-stoggle]').forEach(b=>b.onclick=async()=>{await invoke('toggle_schedule',{id:+b.dataset.stoggle,enabled:b.dataset.en!=='1'});loadSchedules();loadStats();});
+    $('schedBody').querySelectorAll('[data-srun]').forEach(b=>b.onclick=async()=>{b.disabled=true;$('status').textContent=I[lang].running;
+      rsLocal=true;setRunState('running',Date.now(),0);
+      try{await invoke('run_schedule_now',{id:+b.dataset.srun});rsLocal=false;setRunState('done',rsStarted,Date.now());pollRunState();$('status').textContent=I[lang].done;showTab('result');}
+      catch(e){rsLocal=false;setRunState('failed',rsStarted,Date.now());pollRunState();$('status').innerHTML=`<span class="warn">${esc(e)}</span>`;}
+      loadSchedules();loadRuns();loadStats();loadSites();});
+  }catch(e){}
+}
+async function selectRun(id){
+  try{const r=await invoke('get_run',{id});selData=r;
+    $('selTitle').textContent=`· #${r.id} ${r.name} (${r.created_at})`;
+    $('stats').innerHTML=`
+      <div class="stat"><small>${I[lang].rps}</small><b>${r.requests_per_sec.toFixed(1)} req/s</b></div>
+      <div class="stat"><small>${I[lang].total}</small><b>${r.total_sec.toFixed(3)} s</b></div>
+      <div class="stat"><small>${I[lang].avgMs}</small><b>${r.average_ms.toFixed(2)} ms</b></div>
+      <div class="stat"><small>${I[lang].fastSlow}</small><b>${r.fastest_ms.toFixed(1)} / ${r.slowest_ms.toFixed(1)} ms</b></div>
+      <div class="stat"><small>${I[lang].successRate}</small><b>${r.success_rate.toFixed(2)}%</b></div>`;
+    const errs=r.data?.errorDistribution||{};
+    $('errBox').textContent=Object.keys(errs).length?`${I[lang].errors}: `+Object.entries(errs).map(([k,v])=>`${k} ×${v}`).join('\n'):'';
+    drawAll(r);
+  }catch(e){}
+}
+function cssVar(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim();}
+function bars(cv,labels,values,color,unit){
+  const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+  cv.width=W*dpr;cv.height=H*dpr;const x=cv.getContext('2d');x.scale(dpr,dpr);
+  x.clearRect(0,0,W,H);if(!values.length)return;
+  const max=Math.max(...values)*1.15,bw=(W-36)/values.length;
+  x.fillStyle=cssVar('--muted');x.font='10px system-ui';
+  values.forEach((v,i)=>{
+    x.fillStyle=color;x.fillRect(32+i*bw+2,H-28-(v/max)*(H-48),Math.max(2,bw-4),(v/max)*(H-48));
+    x.fillStyle=cssVar('--muted');
+    x.fillText(String(labels[i]).slice(0,7),32+i*bw+2,H-16);
+    x.fillText(unit==='ms'?v.toFixed(0):v,32+i*bw+2,H-32-(v/max)*(H-48));
+  });
+}
+function drawAll(r){
+  const data=r.data||{};
+  const hist=data.responseTimeHistogram||{};
+  const hk=Object.keys(hist).sort((a,b)=>+a-+b);
+  bars($('hist'),hk.map(k=>(+k*1000).toFixed(0)),hk.map(k=>hist[k]),cssVar('--accent'),'');
+  const lat=data.latencyPercentiles||{};
+  const pk=['p10','p25','p50','p75','p90','p95','p99'].filter(k=>lat[k]!=null);
+  bars($('lat'),pk.map(k=>k.slice(1)+'%'),pk.map(k=>lat[k]*1000),cssVar('--accent2'),'ms');
+  const sc=Object.entries(data.statusCodeDistribution||{});
+  bars($('codes'),sc.map(([c])=>c),sc.map(([,v])=>v),'#16a34a','');
+}
+
+// ---------- 저장한 사이트 / 하위 페이지 / 결과 저장 / 통계 ----------
+function applyReq(r){
+  if(!r)return;
+  $('name').value=r.name||'';$('url').value=r.url||'';
+  $('method').value=r.method||'GET';$('mode').value=r.mode||'count';
+  $('val').value=r.count_or_sec||200;$('conc').value=r.concurrency||50;
+  $('repeat').value=r.repeat_count||1;$('engine').value=r.engine||'oha';
+  $('qps').value=r.qps||0;$('headers').value=r.headers||'';$('body').value=r.body||'';
+  $('ctype').value=r.content_type||'';$('timeout').value=r.timeout_sec||0;
+  $('redirect').value=r.redirect||0;$('insecure').checked=!!r.insecure;
+  $('http2').checked=!!r.http2;$('nokeep').checked=!!r.disable_keepalive;
+  $('crawl').checked=!!r.crawl;$('crawlSitemap').checked=r.crawl_sitemap!==false;
+  $('crawlMax').value=r.crawl_max_pages||100;$('crawlDepth').value=r.crawl_max_depth??5;
+  $('crawlOpts').style.display=$('crawl').checked?'block':'none';
+  $('valLabel').textContent=$('mode').value==='duration'?I[lang].seconds:I[lang].requests;
+}
+let loadedSiteId=null;
+async function loadSites(){
+  try{const d=await invoke('list_sites');const sites=d.sites||[];
+    $('sitesCount').textContent=sites.length;
+    $('sitesList').innerHTML=sites.map(s=>`<div class="savedRow ${s.id===loadedSiteId?'active':''}">
+      <div class="savedTop"><div class="siteIcon">🌐</div>
+      <div class="grow"><b title="${esc(s.name)}">${esc(s.name)}</b>
+      <span class="siteDomain" title="${esc(domainOf(s.url))}">${esc(domainOf(s.url))}</span>
+      <span class="siteUrl quiet" title="${esc(s.url)}">${esc(s.url)}</span></div></div>
+      <div class="siteMeta"><span>${s.page_count} ${I[lang].pages}</span><span>${s.selected_count} ${I[lang].selected}</span>${s.last_used_at?`<span>${esc(s.last_used_at)}</span>`:''}</div>
+      <div class="savedActions"><button class="mini loadBtn" data-sload="${s.id}">${I[lang].load}</button>
+      <button class="mini delBtn" data-sdel2="${s.id}" title="✕">✕</button></div></div>`).join('')
+      ||`<div class="empty"><span class="eic">🌐</span>${I[lang].emptySites}</div>`;
+    $('sitesList').querySelectorAll('[data-sload]').forEach(b=>b.onclick=async()=>{
+      const site=sites.find(x=>x.id===+b.dataset.sload);if(!site)return;
+      loadedSiteId=site.id;
+      $('sitesList').querySelectorAll('.savedRow').forEach(r=>r.classList.remove('active'));
+      b.closest('.savedRow')?.classList.add('active');
+      applyReq(site.req);showTab('settings');
+      try{const pd=await invoke('list_pages',{site_id:site.id});
+        if(pd.pages?.length){$('crawl').checked=true;$('crawlOpts').style.display='block';
+          renderCrawl({pages:pd.pages,sitemap_urls:0,truncated:false,start_status:200,links_found:0,script_files:0,script_routes:0,blocked:0});}
+      }catch(e){}
+      $('status').textContent=I[lang].savedOk+' '+site.url;
+    });
+    $('sitesList').querySelectorAll('[data-sdel2]').forEach(b=>b.onclick=async()=>{
+      if(loadedSiteId===+b.dataset.sdel2)loadedSiteId=null;
+      await invoke('delete_site',{id:+b.dataset.sdel2});loadSites();loadStats();});
+    applySearch();
+  }catch(e){}
+}
+$('sitesRefreshBtn').onclick=loadSites;
+$('saveSiteBtn').onclick=async()=>{
+  try{await invoke('save_site',{req:req()});$('status').textContent=I[lang].savedOk;loadSites();loadStats();}
+  catch(e){$('status').innerHTML=`<span class="warn">${esc(e)}</span>`;}
+};
+$('savePagesBtn').onclick=async()=>{
+  if(!crawlPages?.length){$('status').textContent=I[lang].crawlNone;return;}
+  const checked=new Set([...document.querySelectorAll('#crawlList input:checked')].map(c=>c.value));
+  const pages=crawlPages.map(p=>({url:p.url,title:p.title||'',status:p.status||0,depth:p.depth||0,selected:checked.has(p.url)}));
+  try{const d=await invoke('save_pages',{req:req(),pages});
+    $('status').textContent=`${I[lang].savedOk} ${d.saved_pages} ${I[lang].pages} · ${d.selected_pages} ${I[lang].selected}`;
+    loadSites();loadStats();
+  }catch(e){$('status').innerHTML=`<span class="warn">${esc(e)}</span>`;}
+};
+async function exportRuns(format,id){
+  try{const d=await invoke('export_runs',{format,id:id||null});
+    const blob=new Blob([d.content],{type:d.mime});const a=document.createElement('a');
+    a.href=URL.createObjectURL(blob);a.download=d.filename;a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),2000);
+    $('status').textContent=`${I[lang].exported}: ${d.filename} (${d.count})${d.saved_path?' · '+d.saved_path:''}`;
+  }catch(e){$('status').innerHTML=`<span class="warn">${esc(e)}</span>`;}
+}
+$('exportJsonBtn').onclick=()=>exportRuns('json',null);
+$('exportCsvBtn').onclick=()=>exportRuns('csv',null);
+$('exportSelBtn').onclick=()=>exportRuns('json',selId);
+async function loadStats(){
+  try{const d=await invoke('get_stats');const s=d.summary||{};const c=d.counts||{};
+    if(!s.runs){$('statsBox').innerHTML=`<p class="quiet">${I[lang].noStats}</p>`;$('byUrlBody').innerHTML='';return;}
+    const f=(v,n=1)=>(+v||0).toFixed(n);
+    $('statsBox').innerHTML=`<div class="stats" style="grid-template-columns:repeat(auto-fit,minmax(130px,1fr))">
+      <div class="stat"><small>${I[lang].totalRuns}</small><b>${s.runs}</b></div>
+      <div class="stat"><small>${I[lang].sitesCount}</small><b>${c.saved_sites||0} / ${c.saved_pages||0}</b></div>
+      <div class="stat"><small>${I[lang].estReq}</small><b>${Math.round(s.est_requests||0).toLocaleString()}</b></div>
+      <div class="stat"><small>${I[lang].rps} (avg)</small><b>${f(s.avg_rps)} req/s</b></div>
+      <div class="stat"><small>${I[lang].bestRps}</small><b>${f(s.best_rps)} req/s</b></div>
+      <div class="stat"><small>${I[lang].avgMs} (avg)</small><b>${f(s.avg_ms)} ms</b></div>
+      <div class="stat"><small>${I[lang].successRate} (avg)</small><b>${f(s.avg_success)}%</b></div>
+      <div class="stat"><small>${I[lang].schedule}</small><b>${c.schedules_enabled||0} / ${c.schedules||0}</b></div>
+    </div>`;
+    $('byUrlBody').innerHTML=(d.by_url||[]).map(u=>`<tr><td style="word-break:break-all"><b>${esc(u.url)}</b><br><span class="quiet">${esc(u.last_at||'')}</span></td>
+      <td>${u.runs}×</td><td>${f(u.avg_rps)} req/s</td><td>${f(u.avg_ms)}ms</td><td>${f(u.avg_success)}%</td></tr>`).join('');
+    const days=[...(d.by_day||[])].reverse();
+    bars($('dayChart'),days.map(x=>x.day.slice(5)),days.map(x=>x.runs),cssVar('--accent'),'');
+    bars($('trendChart'),(d.trend||[]).map(x=>'#'+x.id),(d.trend||[]).map(x=>x.average_ms),cssVar('--accent2'),'ms');
+  }catch(e){}
+}
+
+$('refreshBtn').onclick=()=>{loadRuns();loadSchedules();loadSites();loadStats();};
+function applySearch(){
+  const q=$('searchInput').value.trim().toLowerCase();
+  const filt=sel=>document.querySelectorAll(sel).forEach(el=>{el.style.display=!q||el.textContent.toLowerCase().includes(q)?'':'none';});
+  filt('#sitesList .savedRow');filt('#runsBody tr[data-id]');filt('#crawlList label');filt('#schedBody tr');
+  document.querySelectorAll('#runsBody tr.groupRow').forEach(h=>{
+    const any=[...document.querySelectorAll('#runsBody tr[data-id]')]
+      .some(tr=>tr.dataset.domainRow===h.dataset.group&&tr.style.display!=='none');
+    h.style.display=any?'':'none';});
+}
+$('searchInput').oninput=applySearch;
+new MutationObserver(()=>{$('statusBarMsg').textContent=$('status').textContent;})
+  .observe($('status'),{childList:true,characterData:true,subtree:true});
+// ---------- 메뉴바 + 설정/결과 탭 ----------
+function showTab(name){
+  if(!['settings','result','history','stats','schedule'].includes(name))name='settings';
+  curTab=name;
+  document.querySelectorAll('.tabbtn').forEach(b=>b.classList.toggle('active',b.dataset.tab===name));
+  document.querySelectorAll('.tabpanel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+name));
+  try{localStorage.setItem('bst-tab',name);}catch(e){}
+  if(name==='result'&&selData)drawAll(selData);
+  if(name==='stats')loadStats();
+  if(name==='schedule')loadSchedules();
+}
+document.querySelectorAll('.tabbtn').forEach(b=>b.onclick=()=>showTab(b.dataset.tab));
+const menus=[...document.querySelectorAll('.menu')];
+function closeMenus(){menus.forEach(m=>m.classList.remove('open'));}
+menus.forEach(m=>{
+  m.querySelector('.menuBtn').onclick=e=>{e.stopPropagation();const was=m.classList.contains('open');closeMenus();if(!was)m.classList.add('open');};
+  m.onmouseenter=()=>{if(menus.some(x=>x.classList.contains('open'))){closeMenus();m.classList.add('open');}};
+});
+document.addEventListener('click',closeMenus);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeMenus();});
+document.querySelectorAll('.dropdown [data-act]').forEach(b=>b.onclick=()=>{
+  closeMenus();const t=$(b.dataset.act);if(t&&!t.disabled)t.click();});
+$('usageBtn').onclick=()=>{closeMenus();alert(I[lang].usageText);};
+$('aboutBtn').onclick=()=>{closeMenus();alert(I[lang].aboutText);};
+function fitTopfix(){const t=$('topfix');if(t)document.documentElement.style.setProperty('--topfix-h',t.offsetHeight+'px');}
+addEventListener('resize',fitTopfix);fitTopfix();
+showTab(localStorage.getItem('bst-tab')||'settings');
+applyLang();
+pollRunState();
+setInterval(pollRunState,1000);
+setInterval(()=>{if(rsKind==='running'||rsKind==='stopping')renderRunState();},500);
+setInterval(()=>{loadRuns();loadSchedules();loadStats();},10000);
+</script>
+</body>
+</html>

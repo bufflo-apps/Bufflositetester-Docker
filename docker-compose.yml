@@ -1,0 +1,30 @@
+# BuffloSiteTester Docker v1 — Desktop BuffloSiteTester v0.6.0 화면/엔진 그대로
+# (oha 1.16.0 소스 포함 + 내장 엔진, 하위 페이지 전부 검색해서 테스트).
+# 우리 소스로 이미지를 빌드한다 (남의 이미지 pull/이름 변경 아님).
+services:
+  bufflositetester:
+    build: .
+    image: bufflositetester:9.0.0
+    container_name: bufflositetester
+    restart: unless-stopped
+    # 접속: http://127.0.0.1:18098 / 폰·다른 PC: http://192.168.x.x:18098
+    # BuffloMusic Docker(18087)·BuffloSonic Docker(18086)와 겹치지 않는 포트.
+    # ⚠️ 부하 테스트는 강력한 기능입니다. BUFFLO_TOKEN이 비어 있으면
+    # 집 안 네트워크 누구나 테스트를 실행할 수 있으니 .env에 설정하세요.
+    ports:
+      - "${BUFFLO_PORT:-18098}:18098"
+    # 이 PC에서 도는 사이트를 테스트할 때 http://host.docker.internal:포트 로
+    # 접속할 수 있게 합니다 (컨테이너 안 127.0.0.1은 컨테이너 자신입니다).
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    environment:
+      PORT: "18098"
+      BUFFLO_HOST_PORT: "${BUFFLO_PORT:-18098}"
+      BUFFLO_DATA_DIR: /data
+      TZ: "${TZ:-Asia/Seoul}"
+      BUFFLO_TOKEN: "${BUFFLO_TOKEN:-}"
+    volumes:
+      # 이력/예약 SQLite (호스트 ./data 폴더에 그대로 남음, 지우지 마세요)
+      - ./data:/data
+    # ./data에 호스트 사용자로 쓰기 위해 호스트 uid/gid로 실행
+    user: "${UID:-1000}:${GID:-1000}"

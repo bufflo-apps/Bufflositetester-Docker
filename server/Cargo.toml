@@ -1,0 +1,29 @@
+[package]
+name = "bufflositetester-docker"
+version = "9.0.0"
+description = "BuffloSiteTester Docker - website load test web app built from Bufflo's own Rust source (Desktop v0.15.0 screen/engine), with vendored oha 1.16.0 source (MIT) compiled together"
+authors = ["Bufflo"]
+edition = "2021"
+
+[dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+chrono = "0.4"
+# oha 1.16.0 (vendor/oha-1.16.0) also uses rusqlite 0.40 bundled;
+# keep the same version so only one bundled SQLite is linked.
+rusqlite = { version = "0.40", features = ["bundled"] }
+ureq = { version = "2", features = ["tls", "json", "gzip"] }
+flate2 = "1" # sitemap.xml.gz 파일 자체가 gzip인 경우 해제
+libc = "0.2"
+# oha 1.16.0 source is vendored in ../vendor/oha-1.16.0 and compiled
+# together with this app as a library (oha::Opts / oha::run).
+# No separate oha installation is needed.
+oha = { path = "../vendor/oha-1.16.0" }
+tokio = { version = "1", features = ["rt-multi-thread", "time", "macros"] }
+clap = "4"
+# 크롤에서 자체서명 인증서 허용(insecure) 옵션을 쓰기 위한 검증기용.
+# ureq와 같은 rustls 0.23.
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"] }
+
+[profile.release]
+strip = true

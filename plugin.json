@@ -1,0 +1,11 @@
+{
+  "builtFromSource": true,
+  "compose": "docker-compose.yml",
+  "description": "BuffloSiteTester Docker v9: Desktop BuffloSiteTester v0.15.0 screen copied verbatim (top empty space shows test running with elapsed seconds, then test finished/failed/stopped with the finish time — also for scheduled runs, via a test_status poll; saved-site cards; Settings/Result/History/Statistics/Schedule tabs; sticky top icon buttons; history grouped by domain; engine vendor text hidden); engines unchanged (vendored source, MIT, compiled together as a library, plus built-in engine); Dockerfile compiles our Rust source (no renamed third-party image); crawl-all-subpages; port 18098; set BUFFLO_TOKEN in .env; keep ./data and .env on update.",
+  "id": "bufflositetester-docker",
+  "kind": "docker",
+  "name": "BuffloSiteTester Docker",
+  "port": 18098,
+  "url": "http://127.0.0.1:18098",
+  "version": "9.0.0"
+}
